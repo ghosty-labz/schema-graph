@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>schema-graph</ToolCommandName>
+    <PackageId>SchemaGraph.Cli</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Look up SQL Server source and dependencies in an offline SQLite index.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <ProjectReference Include="../SchemaGraph/SchemaGraph.csproj" />
+    <PackageReference Include="System.CommandLine" Version="2.0.5" />
+  </ItemGroup>
+</Project>

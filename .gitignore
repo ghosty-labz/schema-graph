@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.schema-graph/
+*.sqlite
+*.sqlite-*
+.vs/
+.idea/
+.DS_Store
