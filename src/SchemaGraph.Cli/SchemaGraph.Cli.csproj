@@ -4,7 +4,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>schema-graph</ToolCommandName>
     <PackageId>SchemaGraph.Cli</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Description>Look up SQL Server source and dependencies in an offline SQLite index.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
