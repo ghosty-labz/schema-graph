@@ -26,7 +26,7 @@ To install the CLI in a directory of your choice without publishing a package, r
 
 ```sh
 dotnet pack src/SchemaGraph.Cli -o .schema-graph/packages
-dotnet tool install --tool-path "$HOME/.local/bin" --add-source .schema-graph/packages SchemaGraph.Cli --version 0.1.0
+dotnet tool install --tool-path "$HOME/.local/bin" --add-source .schema-graph/packages SchemaGraph.Cli --version 0.2.0
 ```
 
 With that directory on your `PATH`, run the following from your **API** checkout. Replace `../DatabaseRepo` with the directory containing the SQL definitions.
@@ -36,13 +36,36 @@ schema-graph build ../DatabaseRepo
 schema-graph context dbo.GetDevicesByMerchant --format json
 ```
 
-The default index is `.schema-graph/index.sqlite` relative to the current directory. Use `--index /path/to/index.sqlite` on any command to build or query a different file. Queries need only the index. It contains **source code**, including literals and comments inside definitions. Keep it private and ignore `.schema-graph/` in your API repository.
+## Multiple database repos
+
+Run these commands from the same working directory (for example, the root of your API checkout). Each ID identifies an independent SQL source tree, not necessarily a Git repository.
+
+```sh
+schema-graph build ../DeviceDatabase --repo devices --default
+schema-graph build ../BillingDatabase --repo billing
+schema-graph list                       # * marks the default
+schema-graph list --format json         # id, indexPath, isDefault
+
+schema-graph context dbo.GetDevice      # devices
+schema-graph context dbo.GetInvoice --repo billing --format json
+schema-graph search customer --repo devices --repo billing
+schema-graph default billing            # change the default without rebuilding
+```
+
+- The first repo becomes the default. A query uses the saved default unless you pass `--repo <id>`. An unknown ID fails rather than silently querying a different database. IDs are case-insensitive and stored lowercase.
+- Each repo has its own SQLite file. Two repos can both define `dbo.Customer`. Object lookups and dependency traversal stay within **one** repo; references to objects only present in other repos remain unresolved. To search several repos, repeat `--repo` on `search`. Results are prefixed with the repo ID.
+- Rebuild a named index with `build <directory> --repo <id>`. Without `--repo`, **build always writes `local`**, even if another repo is the query default. This preserves the original `.schema-graph/index.sqlite` workflow and prevents accidentally overwriting a named repo. Use `--default` on a build to select it after success.
+- Named indexes and the default selection live under `.schema-graph/` relative to the working directory. For a standalone SQLite file, pass `--index /path/to/index.sqlite` to build or query instead of using the catalog. It cannot be combined with `--repo` or `--default`.
+
+Queries need only the index. It contains **source code**, including literals and comments inside definitions. Keep it private and ignore `.schema-graph/` in your API repository.
 
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| `build <directory>` | Recursively parse `.sql` files and replace the index on success. |
+| `build <directory> [--repo <id>] [--default]` | Recursively parse `.sql` files and replace one index on success. |
+| `list [--format json]` | Show indexed repos and the current default. |
+| `default <id>` | Save the default repo for queries in this workspace. |
 | `proc <name>` / `table <name>` | Original statement, including parameter or column declarations. |
 | `context <name> [--format markdown\|json\|sql]` | Definition and supporting objects. Markdown (default) and JSON also include dependencies and source locations. SQL is for inspection, not deployment order. |
 | `deps <name> [--deep]` | Outgoing relationships, optionally transitive. |
@@ -53,7 +76,7 @@ The default index is `.schema-graph/index.sqlite` relative to the current direct
 
 ## What the index represents
 
-- Microsoft ScriptDom parses T-SQL source, not a deployed schema. Use a **single database's current definitions**, not a history of migrations. Top-level `CREATE TABLE` and procedure, view, and function declarations are indexed. Separate `ALTER TABLE` statements, deployment scripts, and `.sqlproj` build rules are not applied. SQLCMD directives are not expanded.
+- Microsoft ScriptDom parses T-SQL source, not a deployed schema. Use one database's current definitions per repo ID, not a history of migrations. Top-level `CREATE TABLE` and procedure, view, and function declarations are indexed. Separate `ALTER TABLE` statements, deployment scripts, and `.sqlproj` build rules are not applied. SQLCMD directives are not expanded.
 - Unqualified names default to `dbo`. Matching uses SQLite `NOCASE` (ASCII case-insensitive). Three- and four-part names are not silently mapped to local objects.
 - Relationships are syntactic, not a SQL Server execution plan. For example, `UPDATE ... FROM` can both read and write a table. Dynamic SQL is not executed or parsed; dynamic `EXEC` is marked unresolved. Complex aliases, synonyms, and dependencies outside supported statements may be missed.
 - Rebuild after source changes. Parse errors, duplicate definitions, or an empty scan fail the build and leave the previous index intact. The scan skips symlinks and `.git`, `bin`, `obj`, `node_modules`, and `.schema-graph` directories.
