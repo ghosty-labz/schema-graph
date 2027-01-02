@@ -12,12 +12,7 @@ internal sealed class SqlSource
 
     public IEnumerable<ParsedObject> Parse(string path, string sql)
     {
-        var script = (TSqlScript)parser.Parse(new StringReader(sql), out var errors);
-        if (errors.Count != 0)
-        {
-            var error = errors[0];
-            throw new InvalidDataException($"{path}:{error.Line}:{error.Column}: {error.Message}");
-        }
+        var script = ParseScript(path, sql);
 
         // Only top-level declarations are database objects. A temp table inside a proc isn't one.
         foreach (var statement in script.Batches.SelectMany(batch => batch.Statements))
@@ -39,6 +34,17 @@ internal sealed class SqlSource
             statement.Accept(visitor);
             yield return new ParsedObject(definition, visitor.References);
         }
+    }
+
+    public TSqlScript ParseScript(string path, string sql)
+    {
+        var script = (TSqlScript)parser.Parse(new StringReader(sql), out var errors);
+        if (errors.Count != 0)
+        {
+            var error = errors[0];
+            throw new InvalidDataException($"{path}:{error.Line}:{error.Column}: {error.Message}");
+        }
+        return script;
     }
 
     public static string Name(MultiPartIdentifier name) => Name(name.Identifiers);
