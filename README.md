@@ -70,9 +70,35 @@ Queries need only the index. It contains **source code**, including literals and
 | `context <name> [--format markdown\|json\|sql]` | Definition and supporting objects. Markdown (default) and JSON also include dependencies and source locations. SQL is for inspection, not deployment order. |
 | `deps <name> [--deep]` | Outgoing relationships, optionally transitive. |
 | `refs <name> [--deep]` | Incoming relationships, optionally transitive. |
+| `check <directory> [--design] [--ignore <rule>] [--format json]` | Check table definitions for modeling problems. See below. |
 | `search <text>` | SQLite FTS5 phrase search over names and SQL. The last word is a prefix: `firmware` finds `FirmwareVersion`. |
 
 `context` follows reads, writes, and calls through views, functions, and nested procedures. It shows foreign keys without recursively including every related table. `deps --deep` and `refs --deep` also follow foreign keys. Cycles terminate. Unresolved dependencies are labeled rather than supplied with guessed definitions.
+
+## Check a schema
+
+```sh
+schema-graph check ../DatabaseRepo
+```
+
+```text
+Tables.sql:9: warning missing-fk-index: dbo.Device: No index leads with (MerchantId), so deleting from dbo.Merchant scans this table.
+Checked 2 tables: 1 warnings, 0 leads.
+```
+
+The rules are SQL Server translations of the parts of [Database Deslop](https://dbdeslop.com/) that table definitions alone can decide. JSON output links each finding to its source rule.
+
+- A **warning** is wrong in nearly every schema it matches. A **lead** is often inferred from names and needs someone who knows the domain. The command exits 0 with no warnings, 2 with warnings, and 1 if it could not run. Leads never fail it.
+- `--ignore <rule>` skips a rule; repeat it to skip several.
+- `check` reads the SQL source, not an index. Unlike `build`, it applies separate `ALTER TABLE ... ADD`, constraint `CHECK`/`NOCHECK`, and `CREATE INDEX` statements, including those inside `IF` blocks. It does not apply dropped or altered columns, so point it at current definitions rather than migrations.
+
+| Level | Rules |
+| --- | --- |
+| Warning | `untrusted-constraint`, `nullable-composite-fk`, `nullable-unique`, `cascade-into-history`, `soft-delete-unique`, `missing-primary-key`, `float-money`, `missing-fk-index`, `duplicate-index` |
+| Lead | `unchecked-range`, `unchecked-status`, `flag-beside-timestamp`, `blank-default`, `polymorphic-reference`, `local-time-default`, `plaintext-secret`, `tenant-missing-from-fk` |
+| Lead, only with `--design` | `nullable-check`, `unconstrained-owners`, `mutable-primary-key`, `narrow-identity`, `random-clustered-key`, `numbered-columns`, `table-per-period`, `legacy-datetime` |
+
+`--design` adds advice for new tables that would mostly be noise on an existing schema. Rules about queries, transactions, migrations, and application code are not checked.
 
 ## What the index represents
 

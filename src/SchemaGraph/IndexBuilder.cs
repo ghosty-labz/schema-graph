@@ -118,7 +118,7 @@ public static class IndexBuilder
         return new(files, objects, count, unresolved);
     }
 
-    private static IEnumerable<string> SqlFiles(string root)
+    internal static IEnumerable<string> SqlFiles(string root)
     {
         var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
         foreach (var entry in new DirectoryInfo(root).EnumerateFileSystemInfos("*", options)

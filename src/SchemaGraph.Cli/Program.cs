@@ -41,6 +41,33 @@ build.SetAction(args =>
 });
 root.Add(build);
 
+var checkDirectory = new Argument<string>("directory") { Description = "Root of the SQL source tree." };
+var checkFormat = new Option<string>("--format") { DefaultValueFactory = _ => "text" };
+checkFormat.AcceptOnlyFromAmong("text", "json");
+var design = new Option<bool>("--design") { Description = "Also apply rules meant for new schemas." };
+var ignore = new Option<string[]>("--ignore") { Description = "Rule ID to skip. Repeat to skip several." };
+var check = new Command("check", "Check table definitions for modeling problems. Exits 2 if there are warnings.")
+{
+    checkDirectory, checkFormat, design, ignore
+};
+check.SetAction(args =>
+{
+    if (args.GetValue(indexPath) != null)
+        throw new ArgumentException("check reads SQL source, not --index.");
+    var result = SchemaChecker.Check(args.GetValue(checkDirectory)!, args.GetValue(design), args.GetValue(ignore));
+    var warnings = result.Findings.Count(f => f.Level == "warning");
+    if (args.GetValue(checkFormat) == "json")
+        Console.WriteLine(JsonSerializer.Serialize(result, json));
+    else
+    {
+        foreach (var f in result.Findings)
+            Console.WriteLine($"{f.Path}:{f.Line}: {f.Level} {f.Rule}: {f.Table}: {f.Message}");
+        Console.WriteLine($"Checked {result.Tables} tables: {warnings} warnings, {result.Findings.Count - warnings} leads.");
+    }
+    return warnings > 0 ? 2 : 0;
+});
+root.Add(check);
+
 var listFormat = new Option<string>("--format") { DefaultValueFactory = _ => "text" };
 listFormat.AcceptOnlyFromAmong("text", "json");
 var list = new Command("list", "List indexed repos in this workspace (* marks the default).") { listFormat };
